@@ -24,12 +24,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install supported Gradle\n        uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: '8.8'\n\n      - name: Extract mod source
+      - name: Install supported Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Extract mod source
         run: |
           mkdir -p source
           unzip -q heroverse-1.20.1-fase3.zip -d source
           echo "Project files:"
-          find source -maxdepth 3 \( -name gradlew -o -name build.gradle -o -name build.gradle.kts \) -print
+          find source -maxdepth 4 \( -name gradlew -o -name build.gradle -o -name build.gradle.kts \) -print
 
       - name: Build JAR
         shell: bash
