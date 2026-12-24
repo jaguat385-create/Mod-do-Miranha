@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'miranha-mod.zip'
+      - '.zip-parts/READY'
   workflow_dispatch:
 
 permissions:
@@ -27,6 +27,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
+
+      - name: Reconstituir e validar ZIP
+        run: |
+          cat .zip-parts/part-*.b64 | base64 -d > miranha-mod.zip
+          unzip -tq miranha-mod.zip
 
       - name: Extrair o projeto
         run: unzip -q miranha-mod.zip
