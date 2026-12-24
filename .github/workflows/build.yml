@@ -1,4 +1,4 @@
-name: Gerar JAR do Miranha
+name: Gerar JAR do Miranha - estabilidade
 
 on:
   push:
@@ -39,14 +39,96 @@ jobs:
       - name: Extrair o projeto
         run: unzip -q miranha-mod.zip
 
+      - name: Tornar os Mixins tolerantes a incompatibilidades
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          files = list(Path("miranha").rglob("miranha.mixins.json"))
+          if len(files) != 1:
+              raise SystemExit(f"Esperava 1 miranha.mixins.json; encontrei {len(files)}.")
+          path = files[0]
+          config = json.loads(path.read_text(encoding="utf-8"))
+          config["required"] = False
+          config.setdefault("injectors", {})["defaultRequire"] = 0
+          path.write_text(json.dumps(config, indent=2) + "\\n", encoding="utf-8")
+          print("Mixins encontrados:")
+          for group in ("mixins", "client"):
+              for name in config.get(group, []):
+                  print(f" - {group}: {name}")
+          print("required=false e defaultRequire=0 aplicados.")
+          PY
+
       - name: Compilar JAR
         run: gradle --no-daemon clean build
         working-directory: miranha
 
-      - name: Publicar JAR
+      - name: Criar pacote para isolar cada Mixin
+        run: |
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+
+          jars = [p for p in Path("miranha/build/libs").glob("*.jar")
+                  if "-sources" not in p.name and "-dev" not in p.name]
+          if len(jars) != 1:
+              raise SystemExit(f"Esperava 1 JAR principal; encontrei {len(jars)}: {jars}")
+          source = jars[0]
+          out = Path("mixin-tests")
+          out.mkdir(exist_ok=True)
+
+          with zipfile.ZipFile(source, "r") as base:
+              names = base.namelist()
+              mixin_path = next((n for n in names if n.endswith("miranha.mixins.json")), None)
+              if mixin_path is None:
+                  raise SystemExit("miranha.mixins.json não foi encontrado dentro do JAR.")
+              original = json.loads(base.read(mixin_path).decode("utf-8"))
+              tests = []
+              for group in ("mixins", "client"):
+                  for entry in original.get(group, []):
+                      cfg = dict(original)
+                      cfg["mixins"] = [entry] if group == "mixins" else []
+                      cfg["client"] = [entry] if group == "client" else []
+                      cfg["required"] = False
+                      cfg.setdefault("injectors", {})["defaultRequire"] = 0
+                      safe = entry.replace(".", "_")
+                      dest = out / f"test-{len(tests)+1:02d}-{safe}.jar"
+                      payload = json.dumps(cfg, indent=2).encode("utf-8")
+                      with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as target:
+                          for item in base.infolist():
+                              data = payload if item.filename == mixin_path else base.read(item.filename)
+                              target.writestr(item, data)
+                      tests.append((dest.name, entry))
+          readme = [
+              "TESTES DE MIXINS - MOD DO MIRANHA",
+              "",
+              "Use somente UM destes JARs por vez, nunca todos juntos.",
+              "Cada arquivo ativa apenas um Mixin. Entre no mesmo mundo de teste.",
+              "Se um JAR específico fechar o jogo, anote o nome do arquivo.",
+              "O JAR principal de estabilidade fica no artefato separado.",
+              "",
+          ]
+          readme += [f"{name} -> {entry}" for name, entry in tests]
+          (out / "LEIA-ME.txt").write_text("\\n".join(readme) + "\\n", encoding="utf-8")
+          with zipfile.ZipFile("miranha-testes-mixins.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
+              for file in out.iterdir():
+                  bundle.write(file, file.name)
+          print(f"Pacote criado com {len(tests)} testes individuais.")
+          PY
+
+      - name: Publicar JAR de estabilidade
         uses: actions/upload-artifact@v4
         with:
-          name: miranha-jar
+          name: miranha-estabilidade
           path: miranha/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar testes individuais dos Mixins
+        uses: actions/upload-artifact@v4
+        with:
+          name: miranha-testes-mixins
+          path: miranha-testes-mixins.zip
           if-no-files-found: error
           retention-days: 30
