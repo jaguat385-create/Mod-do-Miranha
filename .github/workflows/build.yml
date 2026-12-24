@@ -64,6 +64,14 @@ jobs:
         run: gradle --no-daemon clean build
         working-directory: miranha
 
+      - name: Publicar JAR de estabilidade
+        uses: actions/upload-artifact@v4
+        with:
+          name: miranha-estabilidade
+          path: miranha/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Criar pacote para isolar cada Mixin
         run: |
           python3 - <<'PY'
@@ -98,7 +106,7 @@ jobs:
                       with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as target:
                           for item in base.infolist():
                               data = payload if item.filename == mixin_path else base.read(item.filename)
-                              target.writestr(item, data)
+                              target.writestr(item.filename, data, compress_type=zipfile.ZIP_DEFLATED)
                       tests.append((dest.name, entry))
           readme = [
               "TESTES DE MIXINS - MOD DO MIRANHA",
@@ -116,14 +124,6 @@ jobs:
                   bundle.write(file, file.name)
           print(f"Pacote criado com {len(tests)} testes individuais.")
           PY
-
-      - name: Publicar JAR de estabilidade
-        uses: actions/upload-artifact@v4
-        with:
-          name: miranha-estabilidade
-          path: miranha/build/libs/*.jar
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Publicar testes individuais dos Mixins
         uses: actions/upload-artifact@v4
