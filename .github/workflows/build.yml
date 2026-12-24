@@ -30,7 +30,10 @@ jobs:
 
       - name: Reconstituir e validar ZIP
         run: |
-          cat .zip-parts/part-*.b64 | base64 -d > miranha-mod.zip
+          cat .zip-parts/part-01.b64 .zip-parts/part-02.b64 .zip-parts/part-03.b64 .zip-parts/part-04.b64 .zip-parts/part-05.b64 \
+            .zip-parts/seg-06-01.b64 .zip-parts/seg-06-02.b64 .zip-parts/seg-06-03a.b64 .zip-parts/seg-06-03b.b64 .zip-parts/seg-06-04.b64 \
+            .zip-parts/part-07.b64 .zip-parts/part-08.b64 .zip-parts/part-09.b64 .zip-parts/part-10.b64 \
+            | base64 -d > miranha-mod.zip
           unzip -tq miranha-mod.zip
 
       - name: Extrair o projeto
